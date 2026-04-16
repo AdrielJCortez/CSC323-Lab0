@@ -169,7 +169,7 @@ def calculate_ioc(group):
 
 def IoC_key_length(Input):
     results = []
-    for keysize in range(2, 11):
+    for keysize in range(2, 20):
         groups = []
 
         # step 1: break into groups based off of key size
@@ -214,18 +214,46 @@ def shift_text(text, shift):
     return result
 
 def score_group(group):
+    english_freq = {
+        'E': 12.70, 'T': 9.06, 'A': 8.17, 'O': 7.51, 'I': 6.97, 'N': 6.75,
+        'S': 6.33, 'H': 6.09, 'R': 5.99, 'D': 4.25, 'L': 4.03, 'C': 2.78,
+        'U': 2.76, 'M': 2.41, 'W': 2.36, 'F': 2.23, 'G': 2.02, 'Y': 1.97,
+        'P': 1.93, 'B': 1.49, 'V': 0.98, 'K': 0.77, 'J': 0.15, 'X': 0.15,
+        'Q': 0.10, 'Z': 0.07
+    }
+
     best_group_score = float('-inf')
     best_shift = 0
 
     for shift in range(26):
         decrypted = shift_text(group, shift)
-        score = english_score(decrypted.encode())
+        score = 0
+
+        for c in decrypted.upper():
+            if c in english_freq:
+                score += english_freq[c]
 
         if score > best_group_score:
             best_group_score = score
             best_shift = shift
 
     return best_shift
+
+
+def score_plaintext(text):
+    english_freq = {
+        'E': 12.70, 'T': 9.06, 'A': 8.17, 'O': 7.51, 'I': 6.97, 'N': 6.75,
+        'S': 6.33, 'H': 6.09, 'R': 5.99, 'D': 4.25, 'L': 4.03, 'C': 2.78,
+        'U': 2.76, 'M': 2.41, 'W': 2.36, 'F': 2.23, 'G': 2.02, 'Y': 1.97,
+        'P': 1.93, 'B': 1.49, 'V': 0.98, 'K': 0.77, 'J': 0.15, 'X': 0.15,
+        'Q': 0.10, 'Z': 0.07
+    }
+
+    score = 0
+    for c in text.upper():
+        if c in english_freq:
+            score += english_freq[c]
+    return score
 
 def decrypt_vigenere(ciphertext, key):
     result = ""
@@ -251,12 +279,13 @@ def decrypt_vigenere(ciphertext, key):
 def Vigenere(Input):
     possible_keylengths = IoC_key_length(Input)
 
+    best_score = float('-inf')
+    best_key = None
+    best_plaintext = None
+    
+
     for avg_ioc, keylength in possible_keylengths:
         groups = []
-
-        best_score = float('-inf')
-        best_key = None
-        best_plaintext = None
 
         # create groups based on possible keylengths
         for i in range(keylength):
@@ -270,14 +299,14 @@ def Vigenere(Input):
 
         # decrypt 
         plaintext = decrypt_vigenere(Input, key)
-        score = english_score(plaintext.encode())
+        score = score_plaintext(plaintext)
 
         if score > best_score:
             best_score = score
             best_key = key
             best_plaintext = plaintext
 
-        return best_key, best_plaintext
+    return best_key, best_plaintext
 
 def main():
     # best_overall_score = float('-inf')
