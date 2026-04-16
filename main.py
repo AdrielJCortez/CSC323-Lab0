@@ -26,7 +26,6 @@ def XOR(Input, Key):
 
     return bytes(result)
 
-# Implement Single-byte XOR
 def english_score(data):
     score = 0
     for b in data:
@@ -45,6 +44,7 @@ def english_score(data):
 
     return score
 
+# Implement Single-byte XOR
 def SingleXOR(Input):
     # input string to btyes
     istb = hex_to_bytes(Input)
@@ -147,43 +147,179 @@ def multiByteXOR(Input):
 
     return best_key, best_result
 
+def calculate_ioc(group):
+    counts = {}
+
+    for c in group:
+        if c.isalpha():
+            c = c.upper()
+            counts[c] = counts.get(c, 0) + 1
+
+    Repeats = sum(counts.values())
+    if Repeats <= 1:
+        return 0
+    
+    total = 0
+    for count in counts.values():
+        # rearrangement of chars
+        total += count * (count - 1)
+
+    return total / (Repeats * (Repeats - 1))
+
+
+def IoC_key_length(Input):
+    results = []
+    for keysize in range(2, 11):
+        groups = []
+
+        # step 1: break into groups based off of key size
+        for i in range(keysize):
+            group = Input[i::keysize]
+            groups.append(group)
+
+        # step 2: compute IoC
+        iocs = []
+        for g in groups:
+            # in the case where key size only has one per group (probably only for the small examples I am trying)
+            if len(g) > 1:
+                iocs.append(calculate_ioc(g))
+
+        if len(iocs) == 0:
+            continue
+
+        sum_of_iocs = sum(iocs)
+        avg_ioc = sum_of_iocs / len(iocs)
+
+        results.append((avg_ioc, keysize))
+    
+    results.sort(key=lambda x: x[0], reverse=True)
+    
+    # in my small example it needed the best couple of best guess key lengths
+    return results[:3]
+
+def shift_char(c, shift):
+    if not c.isalpha():
+        return c
+
+    base = ord('A') if c.isupper() else ord('a')
+
+    return chr((ord(c) - base - shift) % 26 + base)
+
+def shift_text(text, shift):
+    result = ""
+
+    for c in text:
+        result += shift_char(c, shift)
+
+    return result
+
+def score_group(group):
+    best_group_score = float('-inf')
+    best_shift = 0
+
+    for shift in range(26):
+        decrypted = shift_text(group, shift)
+        score = english_score(decrypted.encode())
+
+        if score > best_group_score:
+            best_group_score = score
+            best_shift = shift
+
+    return best_shift
+
+def decrypt_vigenere(ciphertext, key):
+    result = ""
+    key_index = 0
+
+    for c in ciphertext:
+        if c.isalpha():
+            base = ord('A') if c.isupper() else ord('a')
+
+            # convert key letter -> shift (A=0, B=1, ..., Z=25)
+            k = ord(key[key_index % len(key)].upper()) - ord('A')
+
+            # decrypt: shift BACK
+            p = (ord(c) - base - k) % 26 + base
+            result += chr(p)
+
+            key_index += 1  # only advance key on letters
+        else:
+            result += c  # keep spaces/punctuation as-is
+
+    return result
+
 def Vigenere(Input):
-    pass
+    possible_keylengths = IoC_key_length(Input)
+
+    for avg_ioc, keylength in possible_keylengths:
+        groups = []
+
+        best_score = float('-inf')
+        best_key = None
+        best_plaintext = None
+
+        # create groups based on possible keylengths
+        for i in range(keylength):
+            group = Input[i::keylength]
+            groups.append(group)
+        
+        key = ""
+        for g in groups:
+            best_shift = score_group(g)
+            key += chr(best_shift + ord('A'))
+
+        # decrypt 
+        plaintext = decrypt_vigenere(Input, key)
+        score = english_score(plaintext.encode())
+
+        if score > best_score:
+            best_score = score
+            best_key = key
+            best_plaintext = plaintext
+
+        return best_key, best_plaintext
 
 def main():
-    best_overall_score = float('-inf')
-    best_overall_result = None
-    best_overall_key = None
-    best_overall_line = None
+    # best_overall_score = float('-inf')
+    # best_overall_result = None
+    # best_overall_key = None
+    # best_overall_line = None
 
-    with open("Lab0.TaskII.B.txt", "r") as fileB:
-        for line in fileB:
-            line = line.strip()
+    # with open("Lab0.TaskII.B.txt", "r") as fileB:
+    #     for line in fileB:
+    #         line = line.strip()
 
-            key, result, score = SingleXOR(line)
+    #         key, result, score = SingleXOR(line)
 
-            if score > best_overall_score:
-                best_overall_score = score
-                best_overall_key = key
-                best_overall_result = result
-                best_overall_line = line
+    #         if score > best_overall_score:
+    #             best_overall_score = score
+    #             best_overall_key = key
+    #             best_overall_result = result
+    #             best_overall_line = line
 
-    print("PART B: \n")
-    print(f"best key: {best_overall_key} \n")
-    print(f"best result: {best_overall_result}\n")
-    print(f"best line: {best_overall_line}\n")
+    # print("PART B: \n")
+    # print(f"best key: {best_overall_key} \n")
+    # print(f"best result: {best_overall_result}\n")
+    # print(f"best line: {best_overall_line}\n")
 
-    with open("Lab0.TaskII.C.txt", "r") as fileC:
-        data = fileC.read().replace("\n", "")
+    # with open("Lab0.TaskII.C.txt", "r") as fileC:
+    #     data = fileC.read().replace("\n", "")
     
-    key, plaintext = multiByteXOR(data)
+    # key, plaintext = multiByteXOR(data)
 
-    print("PART C: \n")
-    print("Key bytes:", key)
-    print("Key text", key.decode(errors="ignore"))
-    print("Plaintext:")
-    print(plaintext.decode(errors="ignore"))
+    # print("PART C: \n")
+    # print("Key bytes:", key)
+    # print("Key text", key.decode(errors="ignore"))
+    # print("Plaintext:")
+    # print(plaintext.decode(errors="ignore"))
     
+    with open("Lab0.TaskII.D.txt", "r") as fileD:
+        dataD = fileD.read().replace("\n", "")
+
+    keyD, plaintextD = Vigenere(dataD)
+
+    print("Part D: \n")
+    print(keyD, plaintextD)
 
 
 if __name__ == "__main__":
